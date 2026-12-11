@@ -104,27 +104,31 @@ mb-doctest check docs/
 
 本项目对应的是一个成熟生态常见的工具品类，而不是重复造文档系统。
 
-## 目录规划
+## 目录结构
 
 ```text
 mb-doctest-runner/
 ├── README.md
 ├── docs/
-│   └── architecture.md
-├── src/
-│   ├── markdown.mbt      # Markdown 扫描
-│   ├── block.mbt         # 代码块模型
-│   ├── report.mbt        # 失败报告
-│   ├── runner.mbt        # 检查/执行调度
-│   └── cli.mbt           # 命令行入口
-├── tests/
-│   └── doctest_test.mbt
+│   ├── architecture.md   # 架构设计
+│   ├── usage.md          # 使用指南
+│   └── markers.md        # 标记参考
+├── block.mbt             # 代码块模型与标记解析
+├── markdown.mbt          # Markdown 围栏扫描
+├── task.mbt              # 测试任务与状态
+├── runner.mbt            # 静态验证执行器
+├── report.mbt            # 报告生成
+├── config.mbt            # 配置与路径筛选
+├── cli.mbt               # 命令解析与编排
+├── validator.mbt         # 标记冲突验证
+├── filter.mbt            # 任务筛选
+├── diff.mbt              # 运行结果比较
+├── *_test.mbt            # 单元测试与集成测试
 └── examples/
-    └── sample-lib/
-        └── README.md
+    └── README.md         # 示例说明
 ```
 
-当前阶段：文档与架构设计已完成，代码实现待进入 MVP 阶段。
+当前阶段：MVP 已实现，`moon check` 与 `moon test` 均通过，共 80 个测试。
 
 ## 验收标准
 
