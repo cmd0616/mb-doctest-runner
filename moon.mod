@@ -1,0 +1,7 @@
+name = "cmd0616/mb-doctest-runner"
+version = "0.1.0"
+description = "A documentation example test runner for MoonBit projects"
+license = "Apache-2.0"
+repository = "https://github.com/cmd0616/mb-doctest-runner"
+readme = "README.md"
+preferred_target = "native"
