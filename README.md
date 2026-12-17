@@ -128,7 +128,7 @@ mb-doctest-runner/
     └── README.md         # 示例说明
 ```
 
-当前阶段：MVP 已实现，`moon check` 与 `moon test` 均通过，共 85 个测试。
+当前阶段：MVP 已实现，`moon check` 与 `moon test` 均通过，共 88 个测试。
 
 ## 验收标准
 

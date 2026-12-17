@@ -18,9 +18,19 @@ pub fn MarkerIssue::to_text(self : MarkerIssue) -> String {
   self.block.location() + " [" + self.kind + "] " + self.detail
 }
 
+/// 期望的有效值：优先取字段，字段为空时从代码中的 `expect=` 标记解析。
+/// 这样直接构造的 CodeBlock（值放字段）与从文档解析的块（值在代码里）判定一致。
+pub fn effective_expectation(block : CodeBlock) -> String {
+  if block.expectation.length() > 0 {
+    block.expectation
+  } else {
+    find_expectation(block.code)
+  }
+}
+
 /// 声明了期望但期望值为空（含只有 `expect=` 无任何内容）。
 pub fn has_empty_expectation(block : CodeBlock) -> Bool {
-  block.expectation_declared() && trim_text(block.expectation).length() == 0
+  block.expectation_declared() && trim_text(effective_expectation(block)).length() == 0
 }
 
 /// MoonBit 代码块是否只有注释、没有实质内容。

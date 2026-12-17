@@ -133,36 +133,49 @@ pub fn CodeBlock::summary(self : CodeBlock) -> String {
   self.location() + " [" + self.language + "][" + self.mode.to_text() + "] " + self.line_count().to_string() + " lines"
 }
 
-/// 剥离行注释，但保留字符串字面量中的 `//`。
+/// 剥离注释（行注释 `//` 与块注释 `/* */`），但保留字符串与字符字面量中的注释符。
 /// 用于判断代码块是否含有真正的可执行语句，避免纯注释块被误判为通过。
 pub fn strip_comments(code : String) -> String {
   let chars = code.to_array()
+  let n = chars.length()
   let result : Array[Char] = []
-  let mut in_string = false
-  let mut escaped = false
   let mut i = 0
-  while i < chars.length() {
-    let c = chars[i]
-    if in_string {
-      result.push(c)
-      if escaped {
-        escaped = false
-      } else if c == '\\' {
-        escaped = true
-      } else if c == '"' {
-        in_string = false
-      }
-      i += 1
-    } else if c == '"' {
-      in_string = true
-      result.push(c)
-      i += 1
-    } else if c == '/' && i + 1 < chars.length() && chars[i + 1] == '/' {
-      while i < chars.length() && chars[i] != '\n' {
+  while i < n {
+    if chars[i] == '/' && i + 1 < n && chars[i + 1] == '/' {
+      while i < n && chars[i] != '\n' {
         i += 1
       }
+    } else if chars[i] == '/' && i + 1 < n && chars[i + 1] == '*' {
+      i += 2
+      while i < n {
+        if chars[i] == '*' && i + 1 < n && chars[i + 1] == '/' {
+          i += 2
+          break
+        }
+        if chars[i] == '\n' {
+          result.push('\n')
+        }
+        i += 1
+      }
+    } else if chars[i] == '"' || chars[i] == '\'' {
+      let quote = chars[i]
+      result.push(quote)
+      i += 1
+      let mut escaped = false
+      while i < n {
+        let c = chars[i]
+        result.push(c)
+        i += 1
+        if escaped {
+          escaped = false
+        } else if c == '\\' {
+          escaped = true
+        } else if c == quote {
+          break
+        }
+      }
     } else {
-      result.push(c)
+      result.push(chars[i])
       i += 1
     }
   }

@@ -127,29 +127,32 @@ pub fn list_markers_text() -> String {
   "- expect=<text>: declare expected output\n"
 }
 
-/// 生成任务并运行：标记验证与静态验证二选一，避免同一块重复失败。
-/// 标记有问题的块只报告标记问题；其余块执行静态验证。
+/// 生成任务并运行：一个代码块对应一个任务。
+/// 标记有问题的块只报告标记问题（多个问题合并到一条消息），其余块执行静态验证。
 fn tasks_with_validation(blocks : Array[CodeBlock]) -> Array[DocTest] {
   let tasks : Array[DocTest] = []
   let mut id = 1
   for block in blocks {
     let issues = validate_block(block)
+    let task = DocTest::new(id, block)
     if issues.length() > 0 {
+      let mut message = ""
       for issue in issues {
-        let task = DocTest::new(id, issue.block)
-        task.status = Failed
-        task.message = "[" + issue.kind + "] " + issue.detail
-        tasks.push(task)
-        id += 1
+        let piece = "[" + issue.kind + "] " + issue.detail
+        if message.length() > 0 {
+          message = message + "; "
+        }
+        message = message + piece
       }
+      task.status = Failed
+      task.message = message
     } else {
-      let task = DocTest::new(id, block)
       let outcome = verify_block(block)
       task.status = outcome.status
       task.message = outcome.message
-      tasks.push(task)
-      id += 1
     }
+    tasks.push(task)
+    id += 1
   }
   tasks
 }

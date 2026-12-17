@@ -277,3 +277,28 @@ test "缺陷修复：字符串中的 // 不被当作注释剥离" {
   assert_eq(@mb-doctest-runner.has_code_content(code), true)
   assert_eq(@mb-doctest-runner.strip_comments(code).contains("http://example.com"), true)
 }
+
+test "缺陷修复：纯块注释被识别为只有注释" {
+  let text = "```moonbit\n/* let x = 1 */\n```\n"
+  let doc = @mb-doctest-runner.MarkdownDoc::new("block-comment.md", text)
+  let report = @mb-doctest-runner.check_document(doc, @mb-doctest-runner.ReportFormat::text())
+  assert_eq(report.contains("comment-only"), true)
+  assert_eq(report.contains("Passed: 0"), true)
+}
+
+test "缺陷修复：字符字面量中的引号不破坏注释剥离" {
+  let code = "'\"'\n// println(\"boom\")"
+  let stripped = @mb-doctest-runner.strip_comments(code)
+  assert_eq(stripped.contains("println"), false)
+  assert_eq(stripped.contains("'\"'"), true)
+}
+
+test "缺陷修复：代码块中多条标记问题只计为一个失败任务" {
+  let text = "```moonbit\n// doctest: no_run\nlet x = 1\n// doctest: expect=\n```\n"
+  let doc = @mb-doctest-runner.MarkdownDoc::new("multi-issue.md", text)
+  let text_report = @mb-doctest-runner.check_document(doc, @mb-doctest-runner.ReportFormat::text())
+  assert_eq(text_report.contains("no-run-with-expect"), true)
+  assert_eq(text_report.contains("blank-expect"), true)
+  assert_eq(text_report.contains("Total: 1"), true)
+  assert_eq(text_report.contains("Failed: 1"), true)
+}
