@@ -37,12 +37,13 @@ fn code_contains(code : String, needle : String) -> Bool {
   false
 }
 
-/// 判断代码块是否有可执行内容。
+/// 判断代码块是否有可执行内容（在剥离行注释后的代码上判断）。
 pub fn has_executable_content(code : String) -> Bool {
-  code_contains(code, "fn main") ||
-  code_contains(code, "assert") ||
-  code_contains(code, "println") ||
-  code_contains(code, "let ")
+  let effective = strip_comments(code)
+  code_contains(effective, "fn main") ||
+  code_contains(effective, "assert") ||
+  code_contains(effective, "println") ||
+  code_contains(effective, "let ")
 }
 
 /// 判断代码块是否声明了预期错误。
@@ -60,18 +61,21 @@ pub fn verify_block(block : CodeBlock) -> VerifyOutcome {
   if !block.is_moonbit() {
     return VerifyOutcome::new(Skipped, "not a MoonBit block")
   }
+  let has_code = has_code_content(block.code)
   match block.mode {
     Ignore => VerifyOutcome::new(Skipped, "ignored by marker")
     NoRun => VerifyOutcome::new(Skipped, "compile-only block")
     CompileFail => {
-      if expects_error(block.code) {
+      if !has_code {
+        VerifyOutcome::new(Failed, "compile-fail block has no executable code")
+      } else if expects_error(block.code) {
         VerifyOutcome::new(Passed, "expected failure marker found")
       } else {
         VerifyOutcome::new(Failed, "compile-fail block missing expect-error marker")
       }
     }
     Hidden => {
-      if block.code.length() == 0 {
+      if !has_code {
         VerifyOutcome::new(Failed, "hidden block is empty")
       } else {
         VerifyOutcome::new(Passed, "hidden block verified")
@@ -80,9 +84,11 @@ pub fn verify_block(block : CodeBlock) -> VerifyOutcome {
     Test => {
       if block.code.length() == 0 {
         VerifyOutcome::new(Failed, "empty code block")
+      } else if !has_code {
+        VerifyOutcome::new(Failed, "code block contains only comments")
       } else if !has_executable_content(block.code) {
         VerifyOutcome::new(Failed, "no executable statement found")
-      } else if block.expectation.length() > 0 && !produces_output(block.code) {
+      } else if block.expectation_declared() && !produces_output(block.code) {
         VerifyOutcome::new(Failed, "expectation declared but no output statement")
       } else {
         VerifyOutcome::new(Passed, "static verification passed")

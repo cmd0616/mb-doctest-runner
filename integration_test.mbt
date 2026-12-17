@@ -236,3 +236,44 @@ test "端到端：批量摘要" {
   assert_eq(text.contains("Documents: 2"), true)
   assert_eq(text.contains("Selected: 2"), true)
 }
+
+test "缺陷修复：CLI 使用传入正文而非空正文" {
+  let req = @mb-doctest-runner.CliRequest::with_content(
+    @mb-doctest-runner.CliCommand::check(),
+    @mb-doctest-runner.ReportFormat::summary(),
+    "loaded.md",
+    "# Demo\n\n```moonbit\nlet x = 1\nprintln(x)\n```\n",
+  )
+  let report = @mb-doctest-runner.execute_check(req)
+  assert_eq(report.contains("Total: 1"), true)
+  assert_eq(report.contains("Passed: 1"), true)
+}
+
+test "缺陷修复：入口执行标记冲突检查" {
+  let text = "```moonbit\n// doctest: no_run\nlet x = 1\n// doctest: expect=42\n```\n"
+  let doc = @mb-doctest-runner.MarkdownDoc::new("conflict.md", text)
+  let report = @mb-doctest-runner.check_document(doc, @mb-doctest-runner.ReportFormat::text())
+  assert_eq(report.contains("no-run-with-expect"), true)
+  assert_eq(report.contains("Failed: 1"), true)
+}
+
+test "缺陷修复：入口执行空期望检查" {
+  let text = "```moonbit\nlet x = 1\n// doctest: expect=\n```\n"
+  let doc = @mb-doctest-runner.MarkdownDoc::new("blank.md", text)
+  let report = @mb-doctest-runner.check_document(doc, @mb-doctest-runner.ReportFormat::text())
+  assert_eq(report.contains("blank-expect"), true)
+}
+
+test "缺陷修复：入口拒绝纯注释代码块" {
+  let text = "```moonbit\n// let x = 1\n// println(x)\n```\n"
+  let doc = @mb-doctest-runner.MarkdownDoc::new("comment.md", text)
+  let report = @mb-doctest-runner.check_document(doc, @mb-doctest-runner.ReportFormat::text())
+  assert_eq(report.contains("comment-only"), true)
+  assert_eq(report.contains("Passed: 0"), true)
+}
+
+test "缺陷修复：字符串中的 // 不被当作注释剥离" {
+  let code = "let url = \"http://example.com\"\nprintln(url)"
+  assert_eq(@mb-doctest-runner.has_code_content(code), true)
+  assert_eq(@mb-doctest-runner.strip_comments(code).contains("http://example.com"), true)
+}

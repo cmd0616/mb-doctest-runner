@@ -93,9 +93,20 @@ pub fn CodeBlock::is_moonbit(self : CodeBlock) -> Bool {
   self.language == "moonbit" || self.language == "mb"
 }
 
+/// 判断代码块是否声明了期望输出标记（即使值为空）。
+/// 同时兼容直接构造 CodeBlock 时把期望写入字段的用法。
+pub fn CodeBlock::expectation_declared(self : CodeBlock) -> Bool {
+  has_expectation_marker(self.code) || self.expectation.length() > 0
+}
+
+/// 判断代码是否包含实质性内容（剥离行注释后非空）。
+pub fn has_code_content(code : String) -> Bool {
+  trim_text(strip_comments(code)).length() > 0
+}
+
 /// 判断代码块是否可执行。
 pub fn CodeBlock::is_runnable(self : CodeBlock) -> Bool {
-  self.is_moonbit() && self.mode.runs() && self.code.length() > 0
+  self.is_moonbit() && self.mode.runs() && has_code_content(self.code)
 }
 
 /// 代码块行数。
@@ -120,6 +131,65 @@ pub fn CodeBlock::location(self : CodeBlock) -> String {
 /// 代码块摘要文本。
 pub fn CodeBlock::summary(self : CodeBlock) -> String {
   self.location() + " [" + self.language + "][" + self.mode.to_text() + "] " + self.line_count().to_string() + " lines"
+}
+
+/// 剥离行注释，但保留字符串字面量中的 `//`。
+/// 用于判断代码块是否含有真正的可执行语句，避免纯注释块被误判为通过。
+pub fn strip_comments(code : String) -> String {
+  let chars = code.to_array()
+  let result : Array[Char] = []
+  let mut in_string = false
+  let mut escaped = false
+  let mut i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    if in_string {
+      result.push(c)
+      if escaped {
+        escaped = false
+      } else if c == '\\' {
+        escaped = true
+      } else if c == '"' {
+        in_string = false
+      }
+      i += 1
+    } else if c == '"' {
+      in_string = true
+      result.push(c)
+      i += 1
+    } else if c == '/' && i + 1 < chars.length() && chars[i + 1] == '/' {
+      while i < chars.length() && chars[i] != '\n' {
+        i += 1
+      }
+    } else {
+      result.push(c)
+      i += 1
+    }
+  }
+  String::from_array(result)
+}
+
+/// 判断代码是否声明了期望输出标记（即使值为空）。
+pub fn has_expectation_marker(code : String) -> Bool {
+  let marker = "// doctest: expect="
+  let chars = code.to_array()
+  let mchars = marker.to_array()
+  let mut i = 0
+  while i + mchars.length() <= chars.length() {
+    let mut matched = true
+    let mut j = 0
+    while j < mchars.length() {
+      if chars[i + j] != mchars[j] {
+        matched = false
+      }
+      j += 1
+    }
+    if matched {
+      return true
+    }
+    i += 1
+  }
+  false
 }
 
 /// 查找代码中的期望输出标记。

@@ -63,15 +63,23 @@ glob 支持 `*`、`**` 与 `?`；`**/` 可匹配零层或多级目录。
 - `help`：显示帮助。
 
 库调用者可以使用 `check_document` 与 `check_documents` 直接传入文档内容。
+通过 CLI 层执行 `check` 时，宿主需先用 `CliRequest::with_content` 把已加载的
+文档正文放进请求；只传路径不会加载文件，因为核心层不执行文件 IO。
 
 ## 验证规则
 
+`check` 入口在静态验证之前先做标记验证；一个代码块若存在标记问题，只报告
+标记问题，不再重复计入静态验证结果。
+
 - 空代码块：失败。
-- 没有可执行语句（`let`、`fn main`、`assert`、`println`）：失败。
+- 只有注释的代码块：失败（`comment-only`）。
+- 没有可执行语句（`let`、`fn main`、`assert`、`println`，均忽略行注释）：失败。
 - 声明 `expect=<text>` 但没有输出语句：失败。
+- `expect=` 声明为空：`blank-expect` 失败。
+- `no_run` / `compile_fail` / `ignore` 同时声明 `expect`：标记冲突失败。
 - `ignore`、`no_run`：跳过。
-- `compile_fail`：需要 `expect-error` 或 `should_fail` 标记。
-- `hidden`：验证代码非空，但不作为公开示例展示。
+- `compile_fail`：需要 `expect-error` 或 `should_fail` 标记，且必须有真实代码。
+- `hidden`：验证存在真实代码，但不作为公开示例展示。
 
 ## 报告
 

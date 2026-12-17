@@ -44,11 +44,24 @@ pub struct CliRequest {
   command : CliCommand
   format : ReportFormat
   path : String
+  content : String
 }
 
-/// 创建请求。
+/// 创建请求（无正文，兼容旧 API）。
 pub fn CliRequest::new(command : CliCommand, format : ReportFormat, path : String) -> CliRequest {
-  { command: command, format: format, path: path }
+  CliRequest::with_content(command, format, path, "")
+}
+
+/// 创建带文档正文的请求。
+/// 本库的 CLI 层不执行文件 IO；宿主负责读取 path 对应内容并通过 content 传入，
+/// 避免检查函数拿到空正文而无法检查指定文档。
+pub fn CliRequest::with_content(
+  command : CliCommand,
+  format : ReportFormat,
+  path : String,
+  content : String,
+) -> CliRequest {
+  { command: command, format: format, path: path, content: content }
 }
 
 /// 解析命令行参数。
@@ -114,11 +127,39 @@ pub fn list_markers_text() -> String {
   "- expect=<text>: declare expected output\n"
 }
 
+/// 生成任务并运行：标记验证与静态验证二选一，避免同一块重复失败。
+/// 标记有问题的块只报告标记问题；其余块执行静态验证。
+fn tasks_with_validation(blocks : Array[CodeBlock]) -> Array[DocTest] {
+  let tasks : Array[DocTest] = []
+  let mut id = 1
+  for block in blocks {
+    let issues = validate_block(block)
+    if issues.length() > 0 {
+      for issue in issues {
+        let task = DocTest::new(id, issue.block)
+        task.status = Failed
+        task.message = "[" + issue.kind + "] " + issue.detail
+        tasks.push(task)
+        id += 1
+      }
+    } else {
+      let task = DocTest::new(id, block)
+      let outcome = verify_block(block)
+      task.status = outcome.status
+      task.message = outcome.message
+      tasks.push(task)
+      id += 1
+    }
+  }
+  tasks
+}
+
 /// 执行 check 命令：扫描并验证单个文档。
+/// 宿主应通过 CliRequest::with_content 传入已加载的文档正文。
 pub fn execute_check(req : CliRequest) -> String {
-  let doc = MarkdownDoc::new(req.path, "")
+  let doc = MarkdownDoc::new(req.path, req.content)
   let blocks = extract_moonbit_blocks(doc)
-  let tasks = run_all(generate_tasks(blocks))
+  let tasks = tasks_with_validation(blocks)
   render_report(tasks, req.format)
 }
 
@@ -145,7 +186,7 @@ pub fn request_summary(req : CliRequest) -> String {
 /// 从文档直接执行检查，供库调用者使用。
 pub fn check_document(doc : MarkdownDoc, format : ReportFormat) -> String {
   let blocks = extract_moonbit_blocks(doc)
-  let tasks = run_all(generate_tasks(blocks))
+  let tasks = tasks_with_validation(blocks)
   if tasks.length() == 0 {
     empty_report()
   } else {
@@ -173,7 +214,7 @@ pub fn check_documents(docs : Array[MarkdownDoc], config : RunConfig, format : R
     }
   }
   let blocks = extract_from_docs(selected)
-  let tasks = run_all(generate_tasks(blocks))
+  let tasks = tasks_with_validation(blocks)
   if tasks.length() == 0 {
     empty_report()
   } else {

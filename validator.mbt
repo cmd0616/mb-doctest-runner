@@ -18,27 +18,36 @@ pub fn MarkerIssue::to_text(self : MarkerIssue) -> String {
   self.block.location() + " [" + self.kind + "] " + self.detail
 }
 
-/// 检查 expect 标记是否为空。
+/// 声明了期望但期望值为空（含只有 `expect=` 无任何内容）。
 pub fn has_empty_expectation(block : CodeBlock) -> Bool {
-  trim_text(block.expectation).length() == 0
+  block.expectation_declared() && trim_text(block.expectation).length() == 0
+}
+
+/// MoonBit 代码块是否只有注释、没有实质内容。
+pub fn is_comment_only(block : CodeBlock) -> Bool {
+  block.is_moonbit() && block.code.length() > 0 && !has_code_content(block.code)
 }
 
 /// 验证单个代码块的标记一致性。
 pub fn validate_block(block : CodeBlock) -> Array[MarkerIssue] {
   let issues : Array[MarkerIssue] = []
-  if block.mode == NoRun && block.expectation.length() > 0 {
+  let declared = block.expectation_declared()
+  if block.mode == NoRun && declared {
     issues.push(MarkerIssue::new(block, "no-run-with-expect", "no_run block cannot declare output expectation"))
   }
-  if block.mode == CompileFail && block.expectation.length() > 0 {
+  if block.mode == CompileFail && declared {
     issues.push(MarkerIssue::new(block, "compile-fail-with-expect", "compile_fail block should use expect-error instead"))
   }
-  if block.mode == Ignore && block.expectation.length() > 0 {
+  if block.mode == Ignore && declared {
     issues.push(MarkerIssue::new(block, "ignore-with-expect", "ignored block declares unused expectation"))
   }
   if block.is_moonbit() && block.code.length() == 0 {
     issues.push(MarkerIssue::new(block, "empty-code", "MoonBit code block is empty"))
   }
-  if block.expectation.length() > 0 && has_empty_expectation(block) {
+  if is_comment_only(block) {
+    issues.push(MarkerIssue::new(block, "comment-only", "MoonBit code block contains only comments"))
+  }
+  if declared && has_empty_expectation(block) {
     issues.push(MarkerIssue::new(block, "blank-expect", "expectation is blank"))
   }
   issues
